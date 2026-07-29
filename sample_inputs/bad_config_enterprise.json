@@ -1,0 +1,41 @@
+{
+  "storage": {
+    "public": true,
+    "encrypted": false,
+    "bucket_name": "prod-customer-data-bucket",
+    "versioning_enabled": false,
+    "lifecycle_policy_configured": false
+  },
+  "iam": {
+    "admin_roles": ["admin", "root"],
+    "mfa_enabled": false,
+    "cross_account_access": true,
+    "wildcard_permissions": true,
+    "password_policy_enforced": false
+  },
+  "network": {
+    "open_ports": [22, 80, 443, 3389],
+    "public_ip": true,
+    "firewall_rules": ["0.0.0.0/0"],
+    "vpc_configured": false,
+    "resource_type": "database"
+  },
+  "logging": {
+    "enabled": false,
+    "log_retention_days": 0,
+    "cloudtrail_active": false,
+    "failed_login_alerting": false
+  },
+  "encryption": {
+    "in_transit": false,
+    "key_rotation": false,
+    "at_rest": false,
+    "self_signed_certificates": true
+  },
+  "org_context": {
+    "type": "enterprise",
+    "data_classification": "pii",
+    "compliance_required": ["gdpr"],
+    "maturity_level": 2
+  }
+}
