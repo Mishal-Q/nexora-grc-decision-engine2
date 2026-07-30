@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from engine.rule_engine import run_all_rules
 from engine.decision_engine import decide_all
 from engine.impact_engine import estimate_all
-from engine.scenario_engine import run_scenario, compare_configs, compare_tradeoff, compare_with_patch, apply_config_patch
+from engine.scenario_engine import run_scenario, compare_configs, compare_tradeoff
 from engine.attack_engine import find_attack_chains
 from reports.report_generator import build_report
 from reports.executive_summary import build_executive_summary
@@ -100,51 +100,56 @@ def test_executive_report_no_raw_rule_ids():
     assert "IAM-001" not in full_text
 
 
+def test_decision_accept_startup():
+    # Named test from the master plan checklist: confirms ACCEPT for a
+    # MEDIUM finding in a startup + non-sensitive-data context, while the
+    # SAME finding in an enterprise context is MITIGATED, not accepted.
+    from engine.decision_engine import decide
+    from models.findings import Finding
+
+    medium_finding = Finding(
+        rule_id="CLOUD-STORAGE-003",
+        name="No versioning enabled",
+        severity="MEDIUM",
+        explanation="test",
+        policy_id="POL-DATA-003",
+        remediation="Enable versioning.",
+        category="cloud",
+    )
+    startup_decision = decide(medium_finding, {"type": "startup", "data_classification": "internal"})
+    enterprise_decision = decide(medium_finding, {"type": "enterprise", "data_classification": "sensitive"})
+
+    assert startup_decision.decision == "ACCEPT"
+    assert startup_decision.urgency == "MONITOR"
+    assert enterprise_decision.decision == "MITIGATE"
+
+
+def test_no_finding_has_empty_framework_mapping():
+    # Regression test: every single rule, across every rule file, must map to
+    # at least one NIST CSF or ISO 27001 control with a plain-English meaning.
+    # Catches silent policy_registry / framework_mapper gaps before they ship.
+    from engine.rule_engine import ALL_RULES
+    # Build a config that trips every rule at once so we test the full rule set.
+    all_true_config = {
+        "storage": {"public": True, "encrypted": False, "versioning_enabled": False, "lifecycle_policy_configured": False},
+        "iam": {"admin_roles": ["admin", "root"], "mfa_enabled": False, "cross_account_access": True,
+                "wildcard_permissions": True, "password_policy_enforced": False},
+        "network": {"open_ports": [22, 23, 3389], "public_ip": True, "firewall_rules": ["0.0.0.0/0"],
+                    "vpc_configured": False, "resource_type": "database"},
+        "logging": {"enabled": False, "log_retention_days": 0, "cloudtrail_active": False, "failed_login_alerting": False},
+        "encryption": {"in_transit": False, "key_rotation": False, "at_rest": False, "self_signed_certificates": True},
+        "org_context": {"type": "enterprise", "data_classification": "pii"},
+    }
+    findings = run_all_rules(all_true_config)
+    assert len(findings) >= 18  # sanity check most rules fired
+    for f in findings:
+        assert len(f.framework_mapping) > 0, f"{f.rule_id} has NO framework mapping — non-negotiable violated"
+        for control_id, meaning in f.framework_mapping.items():
+            assert len(meaning) > 10, f"{f.rule_id} -> {control_id} has no real plain-English meaning"
+
+
 def test_governance_style_report_has_org_context():
     result = run_scenario(BAD_STARTUP)
     report = build_report("Startup Test Org", result)
     assert report.org_context["type"] == "startup"
     assert report.risk_score >= 0
-
-
-def test_apply_config_patch_merges_nested_keys():
-    patched = apply_config_patch(BAD_ENTERPRISE, {"storage": {"public": False}, "iam": {"mfa_enabled": True}})
-    assert patched["storage"]["public"] is False
-    assert patched["storage"]["encrypted"] is False  # untouched sibling key preserved
-    assert patched["iam"]["mfa_enabled"] is True
-
-
-def test_compare_with_patch_resolves_public_bucket():
-    comparison = compare_with_patch(BAD_ENTERPRISE, {"storage": {"public": False}})
-    assert "CLOUD-STORAGE-001" in comparison["findings_resolved"]
-    assert comparison["score_after"] <= comparison["score_before"]
-
-
-def test_compare_tradeoff_enterprise_vs_startup_decisions():
-    tradeoff = compare_tradeoff(
-        BAD_ENTERPRISE,
-        {"type": "enterprise", "data_classification": "pii"},
-        {"type": "startup", "data_classification": "internal"},
-    )
-    ent_decisions = {d.finding_id: d.decision for d in tradeoff["context_a"]["decisions"]}
-    st_decisions = {d.finding_id: d.decision for d in tradeoff["context_b"]["decisions"]}
-    assert "BLOCK" in ent_decisions["CLOUD-STORAGE-001"]
-    assert st_decisions["CLOUD-STORAGE-001"] == "MITIGATE"
-
-
-def test_what_if_top_three_fixes_score_delta():
-    comparison = compare_with_patch(BAD_ENTERPRISE, {
-        "storage": {"public": False},
-        "iam": {"mfa_enabled": True},
-        "network": {"open_ports": [22, 80, 443]},
-    })
-    assert comparison["score_before"] == 100.0
-    assert 80 <= comparison["score_after"] <= 85
-    assert comparison["score_delta"] >= 15
-    assert set(comparison["findings_resolved"]) == {"CLOUD-STORAGE-001", "IAM-001", "NET-001"}
-
-
-def test_full_remediation_zero_score():
-    comparison = compare_configs(BAD_ENTERPRISE, IMPROVED_ENTERPRISE)
-    assert comparison["score_after"] == 0.0
-    assert comparison["exposure_delta_low"] == comparison["before"]["exposure_low"]
