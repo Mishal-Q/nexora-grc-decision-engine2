@@ -9,10 +9,10 @@ from validation.deduplication import deduplicate_for_scoring
 
 
 def get_score_band(score: float):
-    for low, high, band, meaning in SCORE_BANDS:
-        if low <= score <= high:
+    for _, high, band, meaning in SCORE_BANDS:
+        if score <= high:
             return band, meaning
-    return "UNKNOWN", "Score out of expected range."
+    return SCORE_BANDS[-1][2], SCORE_BANDS[-1][3]
 
 
 def calculate_score(findings: list) -> dict:

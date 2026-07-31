@@ -38,7 +38,7 @@ POLICY_TO_FRAMEWORK = {
     "POL-DATA-001": {"nist_csf": ["PR.AC-3"], "iso27001": ["A.13.1.1"]},
     "POL-DATA-002": {"nist_csf": ["PR.DS-1"], "iso27001": ["A.10.1.1"]},
     "POL-DATA-003": {"nist_csf": ["PR.IP-4"], "iso27001": ["A.12.3.1"]},
-    "POL-DATA-004": {"nist_csf": [], "iso27001": []},
+    "POL-DATA-004": {"nist_csf": ["PR.IP-4"], "iso27001": ["A.12.3.1"]},
 
     "POL-IAM-001": {"nist_csf": ["PR.AC-1"], "iso27001": ["A.9.4.2"]},
     "POL-IAM-002": {"nist_csf": ["PR.AC-4"], "iso27001": ["A.9.2.3"]},
@@ -60,7 +60,7 @@ POLICY_TO_FRAMEWORK = {
     "POL-ENC-001": {"nist_csf": ["PR.DS-1"], "iso27001": ["A.10.1.1"]},
     "POL-ENC-002": {"nist_csf": ["PR.DS-2"], "iso27001": []},
     "POL-ENC-003": {"nist_csf": [], "iso27001": ["A.10.1.2"]},
-    "POL-ENC-004": {"nist_csf": [], "iso27001": []},
+    "POL-ENC-004": {"nist_csf": ["PR.DS-2"], "iso27001": ["A.13.1.3"]},
 }
 
 

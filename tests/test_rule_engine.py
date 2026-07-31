@@ -43,14 +43,28 @@ def test_framework_mapping_returns_plain_english():
         assert control_id.startswith("NIST") or control_id.startswith("ISO")
 
 
+def test_policy_registry_returns_human_readable_statement():
+    from policy.policy_registry import get_policy
+
+    statement = get_policy("POL-DATA-001")
+    assert statement.startswith("Customer and company data")
+
+
 def test_what_if_score_improves():
     findings_bad = run_all_rules(BAD_ENTERPRISE)
     findings_good = run_all_rules(IMPROVED_ENTERPRISE)
     score_bad = calculate_score(findings_bad)["normalised_score"]
     score_good = calculate_score(findings_good)["normalised_score"]
     assert score_good < score_bad
+ 
+ 
+def test_score_band_handles_decimal_scores():
+    from engine.scoring_engine import get_score_band
 
-
+    assert get_score_band(20.5)[0] == "MEDIUM"
+    assert get_score_band(40.5)[0] == "HIGH"
+ 
+ 
 def test_rdp_open_detected():
     findings = run_all_rules(BAD_ENTERPRISE)
     ids = {f.rule_id for f in findings}

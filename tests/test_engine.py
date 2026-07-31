@@ -11,6 +11,7 @@ from engine.scenario_engine import run_scenario, compare_configs, compare_tradeo
 from engine.attack_engine import find_attack_chains
 from reports.report_generator import build_report
 from reports.executive_summary import build_executive_summary
+from validation.input_validator import validate_config
 
 
 def load(path):
@@ -54,8 +55,40 @@ def test_every_decision_has_required_fields():
         assert d.consequence_if_ignored
         assert d.suggested_action
         assert d.owner
-
-
+ 
+ 
+def test_validate_config_normalises_unrecognised_org_context_values():
+    config = {
+        "storage": {"public": True, "encrypted": False, "versioning_enabled": False, "lifecycle_policy_configured": False},
+        "iam": {"admin_roles": ["admin"], "mfa_enabled": True, "cross_account_access": False, "wildcard_permissions": False, "password_policy_enforced": True},
+        "network": {"open_ports": [443], "public_ip": False, "firewall_rules": ["10.0.0.0/16"], "vpc_configured": True, "resource_type": "database"},
+        "logging": {"enabled": True, "log_retention_days": 90, "cloudtrail_active": True, "failed_login_alerting": True},
+        "encryption": {"in_transit": True, "key_rotation": True, "at_rest": True, "self_signed_certificates": False},
+        "org_context": {"type": "unknown", "data_classification": "mystery"},
+    }
+    warnings = validate_config(config)
+    assert any("defaulting decision logic to 'enterprise'" in w for w in warnings)
+    assert any("defaulting to 'sensitive'" in w for w in warnings)
+    assert config["org_context"]["type"] == "enterprise"
+    assert config["org_context"]["data_classification"] == "sensitive"
+ 
+ 
+def test_validate_config_warns_on_nested_schema_errors():
+    config = {
+        "storage": {"public": "yes", "encrypted": "no", "versioning_enabled": "false", "lifecycle_policy_configured": "false"},
+        "iam": {"admin_roles": "admin", "mfa_enabled": "maybe", "cross_account_access": "no", "wildcard_permissions": "no", "password_policy_enforced": "no"},
+        "network": {"open_ports": "22,3389", "public_ip": "true", "firewall_rules": "0.0.0.0/0", "vpc_configured": "false", "resource_type": 123},
+        "logging": {"enabled": "false", "log_retention_days": "30", "cloudtrail_active": "false", "failed_login_alerting": "false"},
+        "encryption": {"in_transit": "false", "key_rotation": "false", "at_rest": "false", "self_signed_certificates": "true"},
+        "org_context": {"type": "enterprise", "data_classification": "pii"},
+    }
+    warnings = validate_config(config)
+    assert any("'storage.public' should be a boolean" in w for w in warnings)
+    assert any("'network.open_ports' should be a list of int" in w for w in warnings)
+    assert config["storage"]["public"] is False
+    assert config["network"]["open_ports"] == []
+ 
+ 
 def test_impact_estimates_present_for_every_finding():
     findings = run_all_rules(BAD_ENTERPRISE)
     impacts = estimate_all(findings, BAD_ENTERPRISE["org_context"])

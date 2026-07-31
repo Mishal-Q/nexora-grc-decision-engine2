@@ -17,8 +17,9 @@ SEVERITY_WEIGHTS = {
 }
 
 # Maximum plausible raw score used to normalise to a 0-100 scale.
-# Derived from: 5 CRITICAL + 5 HIGH + 5 MEDIUM + 5 LOW
-#             = (5*10) + (5*7) + (5*4) + (5*1) = 50 + 35 + 20 + 5 = 110
+# A conservative upper bound chosen to keep risk bands meaningful even when
+# many high-severity findings are present. The exact rule set may change
+# independently of this normalisation constant.
 MAX_PLAUSIBLE_RAW_SCORE = 110
 
 # ---------------------------------------------------------------------------
